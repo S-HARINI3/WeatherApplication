@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NASA Weather Probability Dashboard</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        #map { 
+            height: 400px; 
+            border-radius: 0.375rem;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .card {
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border: 1px solid rgba(0, 0, 0, 0.125);
+        }
+        .probability-badge {
+            font-size: 0.875rem;
+            padding: 0.25rem 0.5rem;
+        }
+        .weather-condition-card {
+            transition: transform 0.2s;
+        }
+        .weather-condition-card:hover {
+            transform: translateY(-2px);
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .weather-details small {
+            font-size: 0.75rem;
+        }
+        .nasa-header {
+            background: linear-gradient(135deg, #0b3d91 0%, #1a6fc4 100%);
+        }
+        .prediction-card {
+            transition: all 0.3s ease;
+        }
+        .prediction-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <header class="row nasa-header text-white p-3">
+            <div class="col">
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        <h2 class="mb-0">🚀</h2>
+                    </div>
+                    <div>
+                        <h1 class="mb-1">NASA Weather Probability Dashboard</h1>
+                        <p class="mb-0">Historical weather analysis & future predictions using NASA Earth observation data</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="row mt-4">
+            <!-- Sidebar -->
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>📊 Query Parameters</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="queryForm">
+                            <!-- Location Selection -->
+                            <div class="mb-3">
+                                <label class="form-label">📍 Location Selection</label>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-primary active" id="btnPin">Drop Pin</button>
+                    
+                                    <button type="button" class="btn btn-outline-primary" id="btnSearch">Search</button>
+                                </div>
+                            </div>
+
+                            <!-- Search Input -->
+                            <div class="mb-3" id="searchSection" style="display: none;">
+                                <input type="text" class="form-control" id="locationSearch" placeholder="Enter location name...">
+                            </div>
+
+                            <!-- Date Selection -->
+                            <div class="mb-3">
+                                <label class="form-label">📅 Time Period</label>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <select class="form-select" id="month">
+                                            <option value="">Select Month</option>
+                                            <option value="1">January</option>
+                                            <option value="2">February</option>
+                                            <option value="3">March</option>
+                                            <option value="4">April</option>
+                                            <option value="5">May</option>
+                                            <option value="6">June</option>
+                                            <option value="7">July</option>
+                                            <option value="8">August</option>
+                                            <option value="9">September</option>
+                                            <option value="10">October</option>
+                                            <option value="11">November</option>
+                                            <option value="12">December</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <select class="form-select" id="day">
+                                            <option value="">Select Day</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Weather Conditions -->
+                            <div class="mb-3">
+                                <label class="form-label">🌤️ Weather Conditions to Analyze</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="veryHot" value="very_hot">
+                                    <label class="form-check-label" for="veryHot">🔥 Very Hot (> 90°F/32°C)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="veryCold" value="very_cold">
+                                    <label class="form-check-label" for="veryCold">❄️ Very Cold (< 32°F/0°C)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="veryWindy" value="very_windy">
+                                    <label class="form-check-label" for="veryWindy">💨 Very Windy (> 25 mph/40 kph)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="veryWet" value="very_wet">
+                                    <label class="form-check-label" for="veryWet">🌧️ Very Wet (> 1 inch/25mm rain)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="uncomfortable" value="uncomfortable">
+                                    <label class="form-check-label" for="uncomfortable">😓 Very Uncomfortable (High Humidity)</label>
+                                </div>
+                            </div>
+
+                            <!-- Data Range -->
+                            <div class="mb-3">
+                                <label class="form-label">📈 Historical Data Range</label>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <input type="number" class="form-control" id="startYear" placeholder="Start Year" min="1980" max="2023" value="2000">
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="number" class="form-control" id="endYear" placeholder="End Year" min="1981" max="2023" value="2023">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100" id="analyzeBtn">
+                                <span class="spinner-border spinner-border-sm me-2 d-none" id="loadingSpinner"></span>
+                                🚀 Analyze Weather Probability
+                            </button>
+                            <!-- Add this after the analyze button in your form -->
+<div class="mt-2">
+    <button type="button" class="btn btn-warning btn-sm w-100" onclick="window.resetAppLoading()">
+        🔄 Reset Loading State (Emergency)
+    </button>
+</div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Results Summary -->
+                <div class="card mt-4 d-none" id="resultsCard">
+                    <div class="card-header">
+                        <h5>📋 Probability Summary</h5>
+                    </div>
+                    <div class="card-body" id="resultsSummary">
+                        <!-- Results will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+           <!-- Main Content -->
+<div class="col-md-8">
+    <div class="card">
+        <div class="card-header">
+            <h5>🗺️ Interactive Map</h5>
+            <small class="text-muted">
+                Click anywhere to select location • 
+                Use 🌐 button to switch between English and local language labels
+            </small>
+        </div>
+        <div class="card-body p-0">
+            <div id="map"></div>
+        </div>
+    </div>
+
+                <!-- Historical Analysis Section -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5>📊 Historical Weather Probability Analysis</h5>
+                                <div>
+                                    <button class="btn btn-sm btn-outline-secondary" id="downloadCSV">📥 Download CSV</button>
+                                    <button class="btn btn-sm btn-outline-secondary" id="downloadJSON">📥 Download JSON</button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div id="visualizationContainer">
+                                    <div class="text-center text-muted p-5" id="placeholderText">
+                                        <h6>Select parameters and click "Analyze Weather Probability" to see results</h6>
+                                        <small class="text-muted">The analysis will show historical probabilities and future predictions</small>
+                                    </div>
+                                    <div id="chartsContainer" class="d-none">
+                                        <!-- Charts will be rendered here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Future Predictions Section -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>🌤️ NASA 5-Day Weather Forecast</h5>
+                                <small class="text-muted">Simulated using NASA satellite data (MODIS, GPM, AIRS)</small>
+                            </div>
+                            <div class="card-body">
+                                <div id="futurePredictionsContainer" class="d-none">
+                                    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-5 g-3" id="futurePredictions">
+                                        <!-- Future predictions will be inserted here -->
+                                    </div>
+                                </div>
+                                <div id="futurePlaceholder" class="text-center text-muted p-4">
+                                    <h6>Analyze weather to see 5-day NASA satellite forecast</h6>
+                                    <small>Includes temperature, precipitation, wind, and humidity predictions</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Source Information -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>🛰️ NASA Data Sources</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4 mb-3">
+                                        <div class="card bg-light">
+                                            <div class="card-body">
+                                                <h6>MODIS</h6>
+                                                <small class="text-muted">Moderate Resolution Imaging Spectroradiometer - Temperature & Land Surface</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <div class="card bg-light">
+                                            <div class="card-body">
+                                                <h6>GPM</h6>
+                                                <small class="text-muted">Global Precipitation Measurement - Rainfall & Precipitation</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <div class="card bg-light">
+                                            <div class="card-body">
+                                                <h6>AIRS</h6>
+                                                <small class="text-muted">Atmospheric Infrared Sounder - Humidity & Atmospheric Conditions</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="row mt-4 py-3 bg-light text-center">
+            <div class="col">
+                <small class="text-muted">
+                    NASA Weather Probability Dashboard | 
+                    Simulated NASA Earth Observation Data | 
+                    Educational Project
+                </small>
+            </div>
+        </footer>
+    </div>
+
+    <!-- JavaScript Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+
+    <script>
+        // Simple loading indicator for future predictions
+        document.addEventListener('DOMContentLoaded', function() {
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const futurePlaceholder = document.getElementById('futurePlaceholder');
+            const futureContainer = document.getElementById('futurePredictionsContainer');
+            
+            // Hide future predictions initially
+            if (futureContainer) {
+                futureContainer.classList.add('d-none');
+            }
+            if (futurePlaceholder) {
+                futurePlaceholder.classList.remove('d-none');
+            }
+        });
+    </script>
+</body>
+</html>
